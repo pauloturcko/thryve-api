@@ -9,6 +9,7 @@ export interface CreateCardDto {
     cardFlag: CardFlagEnum;
     expiresIn: Date;
     limit: string | null;
+    spendingCap: string | null;
     lastFourDigits: string;
     bankAccountId: number | null;
 }

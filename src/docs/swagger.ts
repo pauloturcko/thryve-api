@@ -165,6 +165,45 @@ export const swaggerDocument = {
           isActive: { type: "boolean", example: true },
         },
       },
+      RefreshTokenInput: {
+        type: "object",
+        required: ["refreshToken"],
+        properties: {
+          refreshToken: { type: "string", example: "Xq3v..." },
+        },
+      },
+      RefreshTokenResponse: {
+        type: "object",
+        required: ["token", "refreshToken"],
+        properties: {
+          token: { type: "string", description: "JWT novo, expira em 1h" },
+          refreshToken: { type: "string", description: "Refresh token novo: o enviado deixa de valer" },
+        },
+      },
+      CreditCardSummary: {
+        type: "object",
+        required: ["id", "name", "lastFourDigits", "cardFlag", "monthSpent", "pendingTotal"],
+        properties: {
+          id: { type: "integer", example: 1 },
+          name: { type: "string", example: "C6 Bank" },
+          lastFourDigits: { type: "string", example: "5856" },
+          cardFlag: { type: "integer", example: 2 },
+          limit: { type: "string", nullable: true, example: "5000.00" },
+          spendingCap: { type: "string", nullable: true, example: "1500.00" },
+          monthSpent: { type: "string", description: "Gastos no crédito com data no mês (pagos ou não): a fatura do mês seguinte", example: "500.00" },
+          pendingTotal: { type: "string", description: "Tudo pendente no crédito, de qualquer mês, inclusive parcelas futuras", example: "990.00" },
+        },
+      },
+      CreditSummaryResponse: {
+        type: "object",
+        required: ["month", "monthSpent", "pendingTotal", "cards"],
+        properties: {
+          month: { type: "string", example: "2026-12" },
+          monthSpent: { type: "string", example: "500.00" },
+          pendingTotal: { type: "string", example: "990.00" },
+          cards: { type: "array", items: { $ref: "#/components/schemas/CreditCardSummary" } },
+        },
+      },
       LoginResponse: {
         type: "object",
         properties: {
@@ -172,6 +211,11 @@ export const swaggerDocument = {
             type: "string",
             description: "JWT Bearer token, expira em 1h",
             example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+          },
+          refreshToken: {
+            type: "string",
+            description: "Renova a sessão em POST /users/refresh sem pedir a senha. Vale 90 dias e só pode ser usado uma vez",
+            example: "Xq3v...",
           },
           user: { $ref: "#/components/schemas/UserResponse" },
           systemPreferences: { $ref: "#/components/schemas/SystemPreferencesResponse" },
@@ -227,6 +271,12 @@ export const swaggerDocument = {
             description: "Limite do cartão (mínimo 100). Aceita '5000.00' ou formato BR '5.000,00'. Obrigatório para crédito (1) e crédito e débito (3). No débito (2) é ignorado e salvo como null",
             example: "5000.00",
           },
+          spendingCap: {
+            type: "string",
+            nullable: true,
+            description: "Teto de gastos no crédito por mês (opcional, null remove). Só vale para cartões com crédito; no débito é salvo como null",
+            example: "1500.00",
+          },
           expiresIn: {
             type: "string",
             description: "Validade no formato MM/YY",
@@ -275,6 +325,12 @@ export const swaggerDocument = {
             nullable: true,
             description: "Novo limite (Opcional). Se o cartão ficar só débito, o limite é zerado para null. Se ficar com crédito, precisa ter limite",
             example: "6000.00",
+          },
+          spendingCap: {
+            type: "string",
+            nullable: true,
+            description: "Teto de gastos no crédito por mês (opcional, null remove). Só vale para cartões com crédito; no débito é salvo como null",
+            example: "1500.00",
           },
           expiresIn: {
             type: "string",
@@ -1084,6 +1140,40 @@ export const swaggerDocument = {
         },
       },
     },
+    "/users/refresh": {
+      post: {
+        tags: ["Autenticação"],
+        summary: "Renovar a sessão com o refresh token",
+        description: "Devolve um JWT novo e um refresh token novo. O refresh token enviado deixa de valer (rotação)",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshTokenInput" } } },
+        },
+        responses: {
+          200: {
+            description: "Sessão renovada",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshTokenResponse" } } },
+          },
+          400: { description: "Dados de requisição inválidos" },
+          401: { description: "Refresh token inválido, vencido ou já usado (INVALID_REFRESH_TOKEN)" },
+        },
+      },
+    },
+    "/users/logout": {
+      post: {
+        tags: ["Autenticação"],
+        summary: "Encerrar a sessão do aparelho",
+        description: "Invalida o refresh token. Um token desconhecido também responde 204",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { $ref: "#/components/schemas/RefreshTokenInput" } } },
+        },
+        responses: {
+          204: { description: "Sessão encerrada" },
+          400: { description: "Dados de requisição inválidos" },
+        },
+      },
+    },
     "/users/me": {
       get: {
         tags: ["Usuários"],
@@ -1297,6 +1387,25 @@ export const swaggerDocument = {
           401: {
             description: "Não autorizado",
           },
+        },
+      },
+    },
+    "/cards/credit-summary": {
+      get: {
+        tags: ["Cartões"],
+        summary: "Resumo do crédito por cartão num mês",
+        description: "Para cada cartão com crédito: gastos no crédito com data no mês (a fatura do mês seguinte), tudo que está pendente e o teto. Sem month, usa o mês atual",
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: "month", in: "query", required: false, schema: { type: "string", example: "2026-12" }, description: "Mês no formato AAAA-MM" },
+        ],
+        responses: {
+          200: {
+            description: "Resumo do crédito",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/CreditSummaryResponse" } } },
+          },
+          400: { description: "Mês inválido" },
+          401: { description: "Não autorizado" },
         },
       },
     },

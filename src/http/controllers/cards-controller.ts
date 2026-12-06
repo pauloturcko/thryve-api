@@ -43,6 +43,20 @@ export class CardsController {
         }
     }
 
+    async creditSummary(req: Request, res: Response) {
+        try {
+            const userId = req.user?.id;
+            if (!userId) {
+                throw new UnauthorizedError();
+            }
+
+            const summary = await this.cardService.creditSummary(userId, req.query);
+            res.status(200).json(summary);
+        } catch (error) {
+            return handleError(res, error);
+        }
+    }
+
     public async update(req: Request, res: Response) {
         try {
             const userId = req.user?.id;
