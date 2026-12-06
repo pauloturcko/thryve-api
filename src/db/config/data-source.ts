@@ -17,7 +17,7 @@ export const appDataSource = new DataSource({
         ? { rejectUnauthorized: false }
         : undefined,
     synchronize: false,
-    logging: true,
+    logging: process.env.DB_LOGGING === 'true' ? true : ['error'],
     entities: [__dirname + "/../models/*.{ts,js}"],
     migrations: [__dirname + "/../migrations/*.{ts,js}"],
 });

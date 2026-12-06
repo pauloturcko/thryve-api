@@ -84,6 +84,21 @@ export class TransactionRepository {
         return new Map(rows.map((row) => [Number(row.cardId), Number(row.cents)]));
     }
 
+    async sumCreditByCardInRange(userId: number, startDate: string, endDate: string): Promise<Map<number, number>> {
+        const rows = await this.repository
+            .createQueryBuilder("transaction")
+            .select("transaction.card_id", "cardId")
+            .addSelect("COALESCE(SUM(ROUND(transaction.amount * 100)), 0)", "cents")
+            .where("transaction.user_id = :userId", {userId})
+            .andWhere("transaction.type = :type", {type: TransactionTypeEnum.expense})
+            .andWhere("transaction.payment_method_id = :credit", {credit: PaymentMethodEnum.creditCard})
+            .andWhere("transaction.card_id IS NOT NULL")
+            .andWhere("transaction.date BETWEEN :startDate AND :endDate", {startDate, endDate})
+            .groupBy("transaction.card_id")
+            .getRawMany<{cardId: number, cents: string}>();
+        return new Map(rows.map((row) => [Number(row.cardId), Number(row.cents)]));
+    }
+
     async existsWhere(where: FindOptionsWhere<Transaction>): Promise<boolean> {
         return await this.repository.exists({where})
     }
