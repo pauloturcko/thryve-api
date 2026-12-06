@@ -22,7 +22,8 @@ export class ExpenseDraftRepository {
         return await this.repository.findOne({where: {id}})
     }
 
-    async delete(id: number): Promise<void> {
-        await this.repository.delete({id})
+    async delete(id: number): Promise<boolean> {
+        const result = await this.repository.delete({id})
+        return (result.affected ?? 0) > 0
     }
 }

@@ -74,8 +74,11 @@ export class ExpenseDraftService {
 
         const payload = {...this.draftDefaults(draft), ...(data as object)};
 
+        // Duas confirmações ao mesmo tempo (clique duplo): a segunda espera a primeira apagar o rascunho,
+        // não acha mais nada para apagar e desfaz o gasto que tinha acabado de criar.
         return await this.transactionService.createExpense(userId, payload, async (manager) => {
-            await new ExpenseDraftRepository(manager).delete(draft.id);
+            const deleted = await new ExpenseDraftRepository(manager).delete(draft.id);
+            if (!deleted) throw new NotFoundError(ErrorCode.expenseDraftNotFound, "Expense draft does not exist!");
         });
     }
 

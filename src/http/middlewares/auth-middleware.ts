@@ -4,16 +4,14 @@ import {UsersRepository} from "../../db/repository/users-repository";
 import {ErrorCode} from "../../errors";
 
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
-    const authHeaders = req.headers.authorization;
-    if(!authHeaders) {
+    const [scheme, token] = req.headers.authorization?.split(' ') ?? [];
+    if(scheme !== 'Bearer' || !token) {
         res.status(401).json({code: ErrorCode.unauthorized, message: "Unauthorized"})
         return;
     }
 
-    const token = authHeaders.split(' ')[1];
-
     try{
-        const decoded = verifyToken(token!)
+        const decoded = verifyToken(token)
 
         const userRepository = new UsersRepository()
         const user = await userRepository.loadById(decoded.userId)
