@@ -3,6 +3,7 @@ import {TransactionRepository} from "../db/repository/transaction-repository";
 import {
     cardHasCredit,
     createCardValidator,
+    creditSummaryValidator,
     deleteCardValidator,
     limitRequiredMessage,
     updateCardValidator,
@@ -12,6 +13,20 @@ import {Cards} from "../db/models/cards";
 import {BankAccountRepository} from "../db/repository/bank-account-repository";
 import {CardLimitSummary, summarizeLimit} from "./card-limit";
 import {slugify} from "../utils/slugify";
+import {monthRange, todayInTimeZone} from "../utils/date";
+
+const fromCents = (cents: number) => (cents / 100).toFixed(2);
+
+export type CreditCardSummary = {
+    id: number;
+    name: string;
+    lastFourDigits: string;
+    cardFlag: number;
+    limit: string | null;
+    spendingCap: string | null;
+    monthSpent: string;
+    pendingTotal: string;
+};
 
 export class CardsService {
     private cardsRepository = new CardsRepository();
@@ -19,7 +34,7 @@ export class CardsService {
     private bankAccountRepository = new BankAccountRepository();
 
     async create(userId: number, data: unknown) {
-        const {name, limit, cardType, cardFlag, expiresIn, lastFourDigits, bankAccountId} =
+        const {name, limit, spendingCap, cardType, cardFlag, expiresIn, lastFourDigits, bankAccountId} =
             createCardValidator.parse(data);
         if (bankAccountId) await this.ensureOwnedAccount(userId, bankAccountId);
 
@@ -41,6 +56,7 @@ export class CardsService {
             slug,
             cardType,
             limit,
+            spendingCap,
             cardFlag,
             expiresIn,
             lastFourDigits,
@@ -55,6 +71,38 @@ export class CardsService {
         ]);
 
         return cards.map((card) => ({...card, ...summarizeLimit(card, usedByCard.get(card.id) ?? 0)}));
+    }
+
+    async creditSummary(userId: number, query: unknown) {
+        const {month = todayInTimeZone().slice(0, 7)} = creditSummaryValidator.parse(query);
+        const {startDate, endDate} = monthRange(month);
+
+        const [cards, spentByCard, pendingByCard] = await Promise.all([
+            this.cardsRepository.loadAll(userId),
+            this.transactionRepository.sumCreditByCardInRange(userId, startDate, endDate),
+            this.transactionRepository.sumPendingCreditByCard(userId),
+        ]);
+
+        const creditCards = cards.filter((card) => cardHasCredit(card.cardType));
+        const summaries: CreditCardSummary[] = creditCards.map((card) => ({
+            id: card.id,
+            name: card.name,
+            lastFourDigits: card.lastFourDigits,
+            cardFlag: card.cardFlag,
+            limit: card.limit,
+            spendingCap: card.spendingCap,
+            monthSpent: fromCents(spentByCard.get(card.id) ?? 0),
+            pendingTotal: fromCents(pendingByCard.get(card.id) ?? 0),
+        }));
+        const total = (pick: (card: Cards) => number) =>
+            fromCents(creditCards.reduce((sum, card) => sum + pick(card), 0));
+
+        return {
+            month,
+            monthSpent: total((card) => spentByCard.get(card.id) ?? 0),
+            pendingTotal: total((card) => pendingByCard.get(card.id) ?? 0),
+            cards: summaries,
+        };
     }
 
     async update(userId: number, data: unknown): Promise<Cards> {
@@ -73,6 +121,7 @@ export class CardsService {
 
         if (!cardHasCredit(updatedCardData.cardType)) {
             updatedCardData.limit = null;
+            updatedCardData.spendingCap = null;
         } else if (updatedCardData.limit == null) {
             throw new BusinessRuleError(ErrorCode.cardLimitRequired, limitRequiredMessage);
         }

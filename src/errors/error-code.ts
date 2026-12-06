@@ -5,6 +5,7 @@ export enum ErrorCode {
     // Genéricos
     unauthorized = "UNAUTHORIZED",
     invalidCredentials = "INVALID_CREDENTIALS",
+    invalidRefreshToken = "INVALID_REFRESH_TOKEN",
     forbidden = "FORBIDDEN",
     validationError = "VALIDATION_ERROR",
     invalidJson = "INVALID_JSON",

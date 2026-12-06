@@ -34,6 +34,15 @@ const cardFieldsValidator = z.object({
         .nullable()
         .optional(),
 
+    spendingCap: moneyValidator("Teto inválido")
+        .refine((value) => value > 0, {
+            message: "O teto deve ser maior que zero",
+            params: {code: ValidationIssueCode.amountNotPositive},
+        })
+        .transform((value) => value.toFixed(2))
+        .nullable()
+        .optional(),
+
     expiresIn: z
         .string()
         .regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "Formato deve ser MM/YY")
@@ -75,6 +84,7 @@ export const createCardValidator = cardFieldsValidator
     .transform((card) => ({
         ...card,
         limit: cardHasCredit(card.cardType) ? card.limit ?? null : null,
+        spendingCap: cardHasCredit(card.cardType) ? card.spendingCap ?? null : null,
     }));
 
 export const updateCardValidator = cardFieldsValidator
@@ -82,6 +92,13 @@ export const updateCardValidator = cardFieldsValidator
     .extend({
         id: idValidator,
     });
+
+export const creditSummaryValidator = z.object({
+    month: z
+        .string()
+        .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido, use AAAA-MM")
+        .optional(),
+});
 
 export const deleteCardValidator = z.object({
     id: idValidator,

@@ -20,6 +20,9 @@ export class Cards {
     @Column({type: "numeric", precision: 12, scale: 2, nullable: true})
     limit: string | null;
 
+    @Column({name: "spending_cap", type: "numeric", precision: 12, scale: 2, nullable: true})
+    spendingCap: string | null;
+
     @Column({name: "card_type", type: "int"})
     cardType: number;
 
