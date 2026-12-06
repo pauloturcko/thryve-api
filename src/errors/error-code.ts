@@ -1,6 +1,3 @@
-// Código estável de cada erro, para o front traduzir a mensagem no idioma do usuário.
-// O texto em `message` continua indo junto, mas é só apoio para log e debug: não é contrato.
-// Renomear um código quebra a tradução no front, então só adicione códigos novos.
 export enum ErrorCode {
     // Genéricos
     unauthorized = "UNAUTHORIZED",
@@ -9,6 +6,7 @@ export enum ErrorCode {
     forbidden = "FORBIDDEN",
     validationError = "VALIDATION_ERROR",
     invalidJson = "INVALID_JSON",
+    tooManyRequests = "TOO_MANY_REQUESTS",
     internalError = "INTERNAL_ERROR",
 
     // Usuário e preferências
@@ -77,8 +75,6 @@ export enum ErrorCode {
     reportGenerationFailed = "REPORT_GENERATION_FAILED",
 }
 
-// Códigos usados em `errors[].code` do 400 de validação, além dos códigos nativos do Zod
-// (`too_small`, `invalid_format`, `invalid_type`...). Servem para regras que o Zod não nomeia.
 export enum ValidationIssueCode {
     nameWithoutAlphanumeric = "NAME_WITHOUT_ALPHANUMERIC",
     amountTooLarge = "AMOUNT_TOO_LARGE",

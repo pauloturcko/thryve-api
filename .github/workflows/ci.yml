@@ -15,7 +15,6 @@ jobs:
     name: ci
     runs-on: ubuntu-latest
 
-    # Banco descartável só para provar que todas as migrations aplicam do zero, antes de chegarem em teste/produção.
     services:
       postgres:
         image: postgres:15
@@ -54,3 +53,6 @@ jobs:
 
       - name: Migrations aplicam do zero
         run: npm run migration:run
+
+      - name: Testes
+        run: npm test

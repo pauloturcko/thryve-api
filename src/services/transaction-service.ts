@@ -36,7 +36,7 @@ const addMonths = (date: string, months: number) => {
     return toDateString(new Date(target.getFullYear(), target.getMonth(), Math.min(day, lastDay)));
 };
 
-const splitAmount = (amount: string, installments: number) => {
+export const splitAmount = (amount: string, installments: number) => {
     const totalCents = Math.round(Number(amount) * 100);
     const installmentCents = Math.floor(totalCents / installments);
     const lastInstallmentCents = totalCents - installmentCents * (installments - 1);
