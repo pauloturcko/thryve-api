@@ -419,6 +419,22 @@ export const swaggerDocument = {
           },
         },
       },
+      BankAccountAdjustBalanceInput: {
+        type: "object",
+        required: ["id", "balance"],
+        properties: {
+          id: {
+            type: "integer",
+            description: "ID da conta",
+            example: 1,
+          },
+          balance: {
+            type: "string",
+            description: "Saldo que o extrato do banco mostra agora (aceita 1.234,56 ou 1234.56). Pode ser negativo.",
+            example: "1234.56",
+          },
+        },
+      },
       BankAccountDeleteInput: {
         type: "object",
         required: ["id"],
@@ -1611,6 +1627,41 @@ export const swaggerDocument = {
           },
           409: {
             description: "Já existe uma conta com o mesmo nome e tipo",
+          },
+        },
+      },
+    },
+    "/bank-accounts/adjust-balance": {
+      patch: {
+        tags: ["Contas Bancárias"],
+        summary: "Ajustar o saldo para o que o extrato do banco mostra",
+        description: "O saldo informado já inclui tudo até hoje: a data do saldo vira amanhã, e só lançamentos de amanhã em diante mexem nele.",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/BankAccountAdjustBalanceInput",
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Saldo ajustado; devolve a conta",
+          },
+          400: {
+            description: "Erro de validação",
+          },
+          401: {
+            description: "Não autorizado",
+          },
+          403: {
+            description: "A conta pertence a outro usuário",
+          },
+          404: {
+            description: "Conta bancária não encontrada",
           },
         },
       },

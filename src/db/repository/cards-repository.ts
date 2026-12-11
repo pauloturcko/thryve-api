@@ -32,7 +32,7 @@ export class CardsRepository {
     }
 
     async loadAll(userId: number): Promise<Cards[]> {
-        return await this.repository.find({where: {userId}, relations: {bankAccount: true}});
+        return await this.repository.find({where: {userId}, relations: {bankAccount: true}, order: {id: "ASC"}});
     }
 
     async loadById(id: number): Promise<Cards | null> {

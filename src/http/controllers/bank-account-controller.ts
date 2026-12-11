@@ -56,6 +56,20 @@ export class BankAccountController {
         }
     }
 
+    async adjustBalance(req: Request, res: Response) {
+        try {
+            const userId = req.user?.id;
+            if (!userId) {
+                throw new UnauthorizedError();
+            }
+
+            const bankAccount = await this.bankAccountService.adjustBalance(userId, req.body);
+            return res.status(200).json({bankAccount});
+        } catch (error) {
+            return handleError(res, error);
+        }
+    }
+
     async delete(req: Request, res: Response) {
         try {
             const userId = req.user?.id;
