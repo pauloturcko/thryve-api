@@ -4,7 +4,13 @@ import { TransactionRepository } from "../db/repository/transaction-repository";
 import { InvestmentRepository } from "../db/repository/investment-repository";
 import { ForbiddenError, GenericError, NotFoundError, ErrorCode } from "../errors";
 import { slugify } from "../utils/slugify";
-import { createBankAccountValidator, deleteBankAccountValidator, updateBankAccountValidator } from "./validators/bank-account-validator";
+import { addDays, todayInTimeZone } from "../utils/date";
+import {
+    adjustBankAccountBalanceValidator,
+    createBankAccountValidator,
+    deleteBankAccountValidator,
+    updateBankAccountValidator,
+} from "./validators/bank-account-validator";
 
 export class BankAccountService {
     private bankAccountRepository = new BankAccountRepository();
@@ -64,6 +70,20 @@ export class BankAccountService {
         }
 
         return await this.bankAccountRepository.update(updatedBankAccountData)
+    }
+
+    async adjustBalance(userId: number, data: unknown): Promise<BankAccount> {
+        const {id, balance} = adjustBankAccountBalanceValidator.parse(data)
+
+        const bankAccount = await this.bankAccountRepository.loadById(id)
+        if(!bankAccount) throw new NotFoundError(ErrorCode.bankAccountNotFound, "Bank account does not exist!")
+        if(bankAccount.userId !== userId) throw new ForbiddenError();
+
+        return await this.bankAccountRepository.update({
+            ...bankAccount,
+            balance,
+            balanceDate: addDays(todayInTimeZone(), 1),
+        })
     }
 
     async delete(userId: number, data: unknown): Promise<void> {

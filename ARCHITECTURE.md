@@ -124,6 +124,7 @@ Fluxo: [`ReportService`](src/services/report-service.ts) valida filtros → [`re
 - O saldo informado no cadastro da conta vale numa data: `bank_account.balance_date`. Lançamentos dessa data em diante mexem no saldo; os anteriores já estão nele (`countsInBalance` em [transaction-service.ts](src/services/transaction-service.ts) e [investment-service.ts](src/services/investment-service.ts)).
 - **Por que não `created_at`**: o Postgres grava `created_at` em UTC. Uma conta cadastrada depois das 21h de Brasília ficava com a data do dia seguinte, e os gastos/rendas do próprio dia deixavam de contar no saldo. A `balance_date` é a data local de quem cadastra (o front manda; sem ela, hoje em `America/Sao_Paulo`). Contas antigas receberam `created_at` convertido para o horário de Brasília.
 - Não pode ser editada: mudar a data mudaria quais lançamentos já estão no saldo, e ele teria que ser recalculado.
+- **Exceção: ajuste pelo extrato** (`PATCH /bank-accounts/adjust-balance`). Quando o saldo do Thryve não bate com o do banco, a pessoa informa o que o extrato mostra agora. Esse valor já inclui tudo até hoje, então `balance_date` vira **amanhã** junto: um gasto de hoje lançado depois não desconta de novo, e editar ou apagar um lançamento antigo não tira o saldo do que o banco mostrou. Não precisa recalcular nada, porque o valor novo é a verdade. Aceita saldo negativo (cheque especial).
 
 ## Rascunhos de gasto (app de voz)
 

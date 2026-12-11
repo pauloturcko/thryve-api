@@ -30,7 +30,7 @@ export class CategoryRepository {
     }
 
     async loadAll(userId: number): Promise<Category[]> {
-        return await this.repository.find({where: {userId}})
+        return await this.repository.find({where: {userId}, order: {id: "ASC"}})
     }
 
     async loadById(id: number): Promise<Category | null> {

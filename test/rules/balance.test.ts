@@ -4,6 +4,7 @@ import {
     accountBalance, createAccount, createCard, createCategory, createUser, PaymentMethod, registerExpense,
     registerIncome, request, resetDatabase, startApi, Status, stopApi, TestUser,
 } from "../helpers/api";
+import { addDays, todayInTimeZone } from "../../src/utils/date";
 
 async function setup() {
     const user = await createUser();
@@ -173,6 +174,39 @@ describe("Saldo da conta", () => {
             const response = await request("DELETE", path, {token: user.token, body: {id}});
             assert.equal(response.status, 409, path);
             assert.equal(response.body.code, code);
+        }
+    });
+
+    it("ajustar o saldo põe o valor do extrato, e só lançamentos de amanhã em diante mexem nele", async () => {
+        const {user, accountId, expenseCategoryId} = await setup();
+        const today = todayInTimeZone();
+        const tomorrow = addDays(today, 1);
+        const earlier = expenseId(await pixExpense(user, expenseCategoryId, accountId, {status: Status.paid, date: today}));
+        assert.equal(await accountBalance(user, accountId), 850);
+
+        const adjusted = await request("PATCH", "/bank-accounts/adjust-balance", {token: user.token, body: {id: accountId, balance: "1.234,56"}});
+        assert.equal(adjusted.status, 200);
+        assert.equal(adjusted.body.bankAccount.balance, "1234.56");
+        assert.equal(adjusted.body.bankAccount.balanceDate, tomorrow);
+        assert.equal(await accountBalance(user, accountId), 1234.56);
+
+        // O extrato já tinha os gastos de hoje: lançar ou apagar um deles não mexe mais no saldo.
+        await pixExpense(user, expenseCategoryId, accountId, {status: Status.paid, date: today, amount: "50.00"});
+        await request("DELETE", "/expenses/delete", {token: user.token, body: {id: earlier}});
+        assert.equal(await accountBalance(user, accountId), 1234.56);
+
+        await pixExpense(user, expenseCategoryId, accountId, {status: Status.paid, date: tomorrow, amount: "30.00"});
+        assert.equal(await accountBalance(user, accountId), 1204.56);
+    });
+
+    it("o saldo ajustado pode ser negativo (cheque especial) e precisa ser informado", async () => {
+        const {user, accountId} = await setup();
+        const negative = await request("PATCH", "/bank-accounts/adjust-balance", {token: user.token, body: {id: accountId, balance: "-250,00"}});
+        assert.equal(negative.status, 200);
+        assert.equal(await accountBalance(user, accountId), -250);
+
+        for (const body of [{id: accountId}, {id: accountId, balance: "abc"}, {balance: "10.00"}]) {
+            assert.equal((await request("PATCH", "/bank-accounts/adjust-balance", {token: user.token, body})).status, 400, JSON.stringify(body));
         }
     });
 });

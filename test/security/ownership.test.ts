@@ -90,6 +90,7 @@ describe("Isolamento entre usuários", () => {
         const before = await snapshot(data.owner);
         const attempts: [string, Record<string, unknown>][] = [
             ["/bank-accounts/update", {id: data.accountId, name: "Roubada", balance: "0.00"}],
+            ["/bank-accounts/adjust-balance", {id: data.accountId, balance: "0.00"}],
             ["/categories/update", {id: data.expenseCategoryId, name: "Roubada"}],
             ["/cards/update", {id: data.cardId, name: "Roubado", limit: "999999.00"}],
             ["/expenses/update", {id: data.expenseId, amount: "1.00"}],
